@@ -1,0 +1,30 @@
+# Difficult variant: the CMO does not know one answer (G12/A4, C11).
+#
+# Asked about the weather, the persona says it does not know, twice: the retry question gets the
+# same answer. The slot is recorded as unknown, the template's default arrow (weather lifts or
+# lowers sales) stays in the diagram labelled `assumed` on its edge card, and the run can still
+# go ahead, because the weather does not drive discounts and so cannot bias the result.
+
+schema: truelift.persona_variant/1
+id: cmo_unknown
+title: CMO who does not know about the weather
+difficulty: unknown
+extends: ../persona_cmo.yaml
+describes: >-
+  The synthetic-market CMO, except that they cannot say whether the weather changes sales, even
+  when asked about an unusually hot or wet week.
+replace_answers:
+  - slot: m2.weather
+    says: Honestly, I don't know. I have never looked at sales against the weather.
+    facts:
+      - text: Whether the weather changes weekly sales is unknown.
+        status: unknown
+expected:
+  outcome: >-
+    The weather arrow stays as the template assumed it and is marked assumed on its edge card.
+    The run can go ahead with the same controls as the base persona.
+  decision: identified
+  adjustment_set: [competitor_promo, distribution, holiday_weeks, media, season]
+  x_cols: [competitor_promo, holiday, media_grps, season_index, weighted_distribution]
+  left_out: [store_traffic]
+  assumed_arrows: [weather -> sales]

@@ -1,0 +1,37 @@
+# Difficult variant: the CMO contradicts an earlier answer (G12/A4, C11).
+#
+# Early on (m3.discount_drivers) the persona says the brand never reacts to competitors. Later
+# (m3.competitor_response) they say the brand goes deeper when a rival promotes. The later
+# proposal is marked a contradiction and shown beside the earlier fact as a choice card; nothing
+# is applied silently. If both were somehow confirmed, building the diagram stops and names both
+# facts. The persona keeps the second answer, after which the diagram matches the base persona.
+
+schema: truelift.persona_variant/1
+id: cmo_contradiction
+title: CMO who contradicts an earlier answer about competitors
+difficulty: contradiction
+extends: ../persona_cmo.yaml
+describes: >-
+  The synthetic-market CMO, except that their first account of how discounts are planned says
+  competitors play no part, which their later answer about competitor promotions contradicts.
+replace_answers:
+  - slot: m3.discount_drivers
+    says: We plan promotions centrally a few months ahead, more around the holidays and where more shops stock us. We never react to what competitors do.
+    facts:
+      - text: Promotions are planned centrally months ahead, with more in holiday weeks and where more shops stock the brand.
+        supports: [edge(holiday_weeks -> discount), edge(distribution -> discount)]
+      - text: Competitors' promotions play no part in when or how deeply the brand discounts.
+        supports: [no-edge(competitor_promo -> discount)]
+expected:
+  outcome: >-
+    A choice card shows both answers with their turns. After the user keeps the later answer
+    (the brand goes deeper when a rival promotes), the run can go ahead with the base persona's
+    controls.
+  decision: identified
+  adjustment_set: [competitor_promo, distribution, holiday_weeks, media, season]
+  x_cols: [competitor_promo, holiday, media_grps, season_index, weighted_distribution]
+  left_out: [store_traffic]
+  contradiction:
+    slots: [m3.discount_drivers, m3.competitor_response]
+    arrow: competitor_promo -> discount
+    keep: second
