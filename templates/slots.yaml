@@ -1,0 +1,717 @@
+# The interview's slot catalogue (design D5, section 5 "Interview design"; contracts C3, C11).
+#
+# Owner: Thao (CODEOWNERS, D18). Each slot is one thing the interview must establish. The
+# Interviewer (G13) phrases the question in its own words; this file says what the answer must
+# establish, what it changes in the cause-and-effect diagram, where the resulting facts are
+# recorded, what happens on "I don't know", and two or three example phrasings that do not lead.
+#
+# A slot's facts reach the diagram only through `supports` items on facts the user accepted
+# (truelift.store.knowledge; the builder in truelift.causal.build):
+#   edge(a -> b)     a affects b            no-edge(a -> b)   a does not affect b
+#   node(a)          a belongs in the diagram
+#   node(a) + column(c) in one fact: a is measured by column c of the user's file
+#
+# Phrasing rules every slot follows (A2, checked by tests/golden/test_slots_catalogue.py):
+#   - open questions first, one question per turn, in business words (no statistics terms);
+#   - a closed follow-up only after an open answer, with balanced choices that always include
+#     "Not sure" and "Something else";
+#   - never a hint about which answer lets the analysis go ahead.
+#
+# unknown_policy says what happens when the user does not know: the agent tries one simpler or
+# data-grounded question (retry), then `then` applies. template_default keeps the template's
+# arrow, labelled `assumed` on the edge card; it blocks only if identification needs it (C3 b),
+# and that block offers data, an accepted stand-in or risk acceptance. default_value applies
+# the stated default, labelled `assumed`. leave_out records nothing.
+
+schema: truelift.slots/1
+
+modules:
+  - id: m1
+    title: Business and channel
+    purpose: Learn how the business sells, so the right business-type diagram is the starting point.
+    slots:
+      - id: m1.business_type
+        required: true
+        establishes: >-
+          Which of the five business types fits: a brand selling through retailers, a chain of own
+          shops, an online shop, food service, or a subscription service.
+        dag_effect:
+          kind: template_choice
+          summary: Picks the business-type template whose default arrows the rest of the interview confirms or changes.
+        records_to: {file: business.md, section: Business model}
+        unknown_policy:
+          retry: example
+          retry_question: Where did your last few customers actually pay for your product?
+          then: ask_again
+        open_questions:
+          - Walk me through how a customer ends up buying your product.
+          - Where do your customers usually buy from you, and who hands them the product?
+        follow_up:
+          question: Which of these is closest to how you sell?
+          choices:
+            - Through supermarkets or other retailers
+            - In our own shops
+            - Online, from our own shop
+            - In restaurants, cafés or by delivery
+            - As a subscription
+            - Not sure
+            - Something else
+
+      - id: m1.sales_channel
+        required: false
+        establishes: >-
+          The channels and partners between the business and the customer, and which of them the
+          sales file covers.
+        dag_effect:
+          kind: context
+          summary: No arrow on its own. Tells the agent which partners may drive discounts, to ask about in module 3.
+        records_to: {file: business.md, section: Channels}
+        unknown_policy:
+          retry: simpler
+          retry_question: Which shops or websites sell the most of your product?
+          then: leave_out
+        open_questions:
+          - Which shops, partners or websites sell your product, and how much of your sales does each bring?
+          - Who sits between you and the customer, and what do they decide?
+        follow_up:
+          question: Does the sales file cover all of these channels?
+          choices:
+            - All of them
+            - Most of them
+            - Only some of them
+            - Not sure
+            - Something else
+
+      - id: m1.market_units
+        required: true
+        establishes: >-
+          The country, the regions in the file and the product categories, so the panel's units
+          are understood and the agent can suggest the country's calendar (D19).
+        dag_effect:
+          kind: context
+          summary: No arrow on its own. Fixes the regions (and categories) the diagram applies to.
+        records_to: {file: market.md, section: Country and regions}
+        unknown_policy:
+          retry: data_grounded
+          retry_question: Your file has a column with values such as {example_values}. Are those regions?
+          then: ask_again
+        open_questions:
+          - In which country do you sell, and how do you split it into regions?
+          - Which regions and product groups does your file cover?
+        follow_up:
+          question: How do you split the market in your own planning?
+          choices:
+            - By region
+            - By region and product group
+            - By sales team or retailer
+            - Not sure
+            - Something else
+
+  - id: m2
+    title: Market and calendar
+    purpose: Find the times of year and outside events that move both discounting and sales.
+    slots:
+      - id: m2.calendar_events
+        required: true
+        establishes: >-
+          The holidays and shopping events that change sales, and whether discounts are planned
+          around them.
+        dag_effect:
+          kind: edges
+          summary: Each event becomes a factor with arrows to sales and, if discounts follow it, to the discount.
+        records_to: {file: market.md, section: Calendar}
+        unknown_policy:
+          retry: example
+          retry_question: Think of last December. Were sales and discounts any different from a usual month?
+          then: template_default
+        open_questions:
+          - Which times of year are busiest or quietest for you, and why?
+          - Which holidays or shopping events change how much you sell?
+        follow_up:
+          question: Around those events, how do your discounts usually change?
+          choices:
+            - We discount more
+            - We discount about the same
+            - We discount less
+            - Not sure
+            - Something else
+
+      - id: m2.seasons
+        required: true
+        establishes: >-
+          Seasonal patterns in demand across the year, apart from single events, and whether
+          discounting follows them.
+        dag_effect:
+          kind: edges
+          summary: Arrows from the time of year to sales and, if discounting follows the season, to the discount.
+        records_to: {file: market.md, section: Seasons}
+        unknown_policy:
+          retry: data_grounded
+          retry_question: Your sales were lowest in {low_months} and highest in {high_months}. Does that match your experience?
+          then: template_default
+        open_questions:
+          - How do your sales change across the year, apart from holidays?
+          - What does a typical year look like for you, month by month?
+        follow_up:
+          question: In your quiet months, what happens to your discounts?
+          choices:
+            - We discount more to keep sales up
+            - We keep discounts as usual
+            - We discount less
+            - Not sure
+            - Something else
+
+      - id: m2.local_events
+        required: false
+        establishes: Local events such as school holidays, fairs or matches that move sales in some regions only.
+        dag_effect:
+          kind: edges
+          summary: A local-events factor with arrows to sales and, if discounts follow them, to the discount.
+        records_to: {file: market.md, section: Calendar}
+        unknown_policy:
+          retry: example
+          retry_question: Has one region ever had a week that was much busier or quieter than the others? What happened?
+          then: template_default
+        open_questions:
+          - Which local events change sales in some regions but not in others?
+          - What happens in a region that makes one week stand out from the rest?
+        follow_up:
+          question: When such an event is coming, what do you do with discounts in that region?
+          choices:
+            - We plan a discount for it
+            - We leave discounts as they are
+            - We avoid discounting then
+            - Not sure
+            - Something else
+
+      - id: m2.weather
+        required: false
+        establishes: Whether the weather changes sales, and whether discounts react to it.
+        dag_effect:
+          kind: edges
+          summary: Arrow from the weather to sales, and to the discount if discounts react to it.
+        records_to: {file: market.md, section: Seasons}
+        unknown_policy:
+          retry: example
+          retry_question: Think of an unusually hot or wet week. Did your sales look different?
+          then: template_default
+        open_questions:
+          - How does the weather affect what you sell?
+          - What happens to your sales in an unusually hot, cold or rainy week?
+        follow_up:
+          question: How much does the weather move your weekly sales?
+          choices:
+            - A lot
+            - A little
+            - Not at all
+            - Not sure
+            - Something else
+
+      - id: m2.macro_conditions
+        required: false
+        establishes: Whether the economic mood (prices, incomes, confidence) moved sales during the period in the file.
+        dag_effect:
+          kind: edges
+          summary: Arrow from the economic mood to sales, and to the discount if it changed discount plans.
+        records_to: {file: market.md, section: Macro factors}
+        unknown_policy:
+          retry: simpler
+          retry_question: Did rising prices or a downturn change how much people bought from you in these years?
+          then: template_default
+        open_questions:
+          - How has the wider economy affected your sales over the years in your file?
+          - What changed in your customers' spending during this period?
+        follow_up:
+          question: Did changes in the economy change your discount plans?
+          choices:
+            - Yes, clearly
+            - A little
+            - "No"
+            - Not sure
+            - Something else
+
+  - id: m3
+    title: How discounts are decided
+    purpose: >-
+      Find every reason a discount runs in a given week or region. These are the most important
+      answers: each reason that also moves sales must be accounted for.
+    slots:
+      - id: m3.discount_drivers
+        required: true
+        establishes: >-
+          The reasons a discount runs in a given week or region, and how its depth is chosen. Each
+          reason that also moves sales on its own is a common cause of discounting and sales.
+        dag_effect:
+          kind: edges
+          summary: Each named reason gets an arrow into the discount; reasons that also lift sales get an arrow to sales too.
+        records_to: {file: business.md, section: How discounts are decided}
+        unknown_policy:
+          retry: example
+          retry_question: Think of the last discount you ran. Who decided it, and what made them choose that week?
+          then: template_default
+        open_questions:
+          - Think of the last few discounts you ran. What made you decide on those weeks, and on how deep?
+          - Who decides when and where a discount runs, and what do they look at?
+        follow_up:
+          question: Which of these comes closest to how discount weeks are chosen?
+          choices:
+            - A plan made months ahead
+            - A reaction to what is happening that week
+            - Retailers or partners decide
+            - A mix of these
+            - Not sure
+            - Something else
+
+      - id: m3.slow_sales_response
+        required: false
+        establishes: Whether discounts are used to answer a slow spell in recent sales or weak category demand.
+        dag_effect:
+          kind: edges
+          summary: Arrows from recent sales and category demand into the discount if discounts answer a slow spell.
+        records_to: {file: business.md, section: How discounts are decided}
+        unknown_policy:
+          retry: example
+          retry_question: The last time sales were weaker than planned for a few weeks, what did you do?
+          then: template_default
+        open_questions:
+          - What do you do when sales have been weaker than expected for a few weeks?
+          - How do recent sales figures feed into your discount decisions?
+        follow_up:
+          question: After a slow few weeks, how likely is a discount?
+          choices:
+            - More likely
+            - About the same
+            - Less likely
+            - Not sure
+            - Something else
+
+      - id: m3.stock_clearance
+        required: false
+        establishes: Whether discounts are used to clear ageing or excess stock.
+        dag_effect:
+          kind: edges
+          summary: Arrows from ageing stock into the discount and to sales if discounts clear stock.
+        records_to: {file: business.md, section: How discounts are decided}
+        unknown_policy:
+          retry: simpler
+          retry_question: What happens to stock that is close to its sell-by date or not selling?
+          then: template_default
+        open_questions:
+          - What role does stock on hand play in when you discount?
+          - What do you do with products that are not selling as fast as planned?
+        follow_up:
+          question: How often is a discount there to clear stock?
+          choices:
+            - Often
+            - Sometimes
+            - Rarely or never
+            - Not sure
+            - Something else
+
+      - id: m3.retailer_calendar
+        required: false
+        establishes: Whether retailers or partners choose the promotion weeks, and whether their own promotions lift sales.
+        dag_effect:
+          kind: edges
+          summary: Arrows from the retailers' promotion calendar into the discount and to sales if retailers set the weeks.
+        records_to: {file: business.md, section: How discounts are decided}
+        unknown_policy:
+          retry: example
+          retry_question: For your last promotion with a retailer, who proposed the week?
+          then: template_default
+        open_questions:
+          - How do your retailers or partners influence which weeks your promotions run?
+          - What happens between you and a retailer before a promotion goes live?
+        follow_up:
+          question: Who usually has the final say on promotion weeks?
+          choices:
+            - We do
+            - The retailer does
+            - We agree it together
+            - Not sure
+            - Something else
+
+      - id: m3.competitor_response
+        required: false
+        establishes: Whether competitors' promotions change when or how deeply the business discounts.
+        dag_effect:
+          kind: edges
+          summary: Adds an arrow from competitors' promotions into the discount if discounts answer them.
+        records_to: {file: market.md, section: Competition}
+        unknown_policy:
+          retry: example
+          retry_question: The last time a competitor ran a big promotion, what did you do that week or the next?
+          then: template_default
+        open_questions:
+          - What do you do when a competitor runs a promotion?
+          - How do competitors' offers feed into your own discount plans?
+        follow_up:
+          question: When a competitor runs a promotion, what happens to your discount?
+          choices:
+            - We discount more or deeper
+            - Nothing changes
+            - We hold back
+            - Not sure
+            - Something else
+
+      - id: m3.media_alignment
+        required: false
+        establishes: Whether advertising is planned together with discounts.
+        dag_effect:
+          kind: edges
+          summary: Arrow between advertising and the discount if the two are planned together.
+        records_to: {file: business.md, section: How discounts are decided}
+        unknown_policy:
+          retry: example
+          retry_question: For your last discount, was there advertising that week? Who booked it, and when?
+          then: template_default
+        open_questions:
+          - How are your advertising and your discounts planned relative to each other?
+          - What happens to your advertising in a week with a discount?
+        follow_up:
+          question: In discount weeks, how does your advertising usually compare with other weeks?
+          choices:
+            - Higher
+            - About the same
+            - Lower
+            - Not sure
+            - Something else
+
+  - id: m4
+    title: Other sales drivers
+    purpose: Find what else moves weekly sales, so it can be measured or accounted for.
+    slots:
+      - id: m4.sales_drivers
+        required: true
+        establishes: >-
+          What moves weekly sales apart from discounts: demand in the category, recent momentum,
+          partners' promotions and anything else the user names.
+        dag_effect:
+          kind: edges
+          summary: Each named driver gets an arrow to sales.
+        records_to: {file: business.md, section: Business model}
+        unknown_policy:
+          retry: example
+          retry_question: Think of your best week last year that had no discount. What made it good?
+          then: template_default
+        open_questions:
+          - Apart from discounts, what moves your weekly sales?
+          - What explains a good week or a bad week when no discount is running?
+        follow_up:
+          question: Which of these moves your sales most, apart from discounts?
+          choices:
+            - The time of year
+            - Advertising
+            - Where the product is stocked
+            - Competitors
+            - Not sure
+            - Something else
+
+      - id: m4.distribution
+        required: false
+        establishes: Whether the number of shops stocking the product changes sales, and whether it changes discount plans.
+        dag_effect:
+          kind: edges
+          summary: Arrows from distribution to sales and, if it shapes discount plans, to the discount.
+        records_to: {file: business.md, section: Channels}
+        unknown_policy:
+          retry: data_grounded
+          retry_question: Your file has a column {column}. Is that how widely the product is stocked?
+          then: template_default
+        open_questions:
+          - How does the number of shops stocking your product change from region to region or over time?
+          - What happens to your sales when a retailer adds or drops your product?
+        follow_up:
+          question: Where more shops stock your product, how common are discounts?
+          choices:
+            - More common
+            - About as common
+            - Less common
+            - Not sure
+            - Something else
+
+      - id: m4.store_network
+        required: false
+        establishes: Whether openings and closures of own shops change sales and discount plans.
+        dag_effect:
+          kind: edges
+          summary: Arrows from the number of open shops to sales and, if it shapes discount plans, to the discount.
+        records_to: {file: business.md, section: Channels}
+        unknown_policy:
+          retry: data_grounded
+          retry_question: Your file has a column {column}. Is that the number of shops open each week?
+          then: template_default
+        open_questions:
+          - How has your number of shops changed in each region over this period?
+          - What do you do with discounts when a shop opens or closes?
+        follow_up:
+          question: Around a new shop opening, how common are discounts?
+          choices:
+            - More common
+            - About as common
+            - Less common
+            - Not sure
+            - Something else
+
+      - id: m4.media
+        required: false
+        establishes: Whether advertising lifts sales, and which advertising the file records.
+        dag_effect:
+          kind: edges
+          summary: Arrow from advertising to sales.
+        records_to: {file: business.md, section: Business model}
+        unknown_policy:
+          retry: simpler
+          retry_question: Which advertising did you run last year, and did you see sales respond?
+          then: template_default
+        open_questions:
+          - What advertising do you run, and what do you see happen to sales when it runs?
+          - How do you judge whether your advertising works?
+        follow_up:
+          question: How much does your advertising move weekly sales?
+          choices:
+            - A lot
+            - A little
+            - Not noticeably
+            - Not sure
+            - Something else
+
+      - id: m4.price_changes
+        required: false
+        establishes: Whether regular (non-promotional) price changes happened and whether they relate to discount plans.
+        dag_effect:
+          kind: edges
+          summary: Arrows from regular price changes to sales and, if related to discount plans, to the discount.
+        records_to: {file: business.md, section: Business model}
+        unknown_policy:
+          retry: simpler
+          retry_question: Did your shelf price change during these years, apart from promotions?
+          then: template_default
+        open_questions:
+          - How have your regular prices changed over this period, apart from discounts?
+          - What happens to your discount plans when you change a regular price?
+        follow_up:
+          question: When you raise a regular price, how do your discounts change?
+          choices:
+            - More common
+            - No different
+            - Less common
+            - Not sure
+            - Something else
+
+      - id: m4.competitor_activity
+        required: false
+        establishes: Whether competitors' promotions take sales away.
+        dag_effect:
+          kind: edges
+          summary: Arrow from competitors' promotions to sales.
+        records_to: {file: market.md, section: Competition}
+        unknown_policy:
+          retry: example
+          retry_question: When a competitor last ran a big promotion, what happened to your sales that week?
+          then: template_default
+        open_questions:
+          - How do competitors' promotions affect your sales?
+          - What happens to your sales in a week when a competitor runs a big offer?
+        follow_up:
+          question: In a week with a big competitor promotion, what usually happens to your sales?
+          choices:
+            - Drop
+            - Stay about the same
+            - Rise
+            - Not sure
+            - Something else
+
+  - id: m5
+    title: What a discount changes
+    purpose: >-
+      Find what the discount itself changes on the way to the sale. These must not be used to
+      explain sales, or part of the discount's effect would be hidden.
+    slots:
+      - id: m5.discount_side_effects
+        required: true
+        establishes: >-
+          What changes because a discount runs, between the discount and the sale: store visits,
+          display space, searches, emails, basket size. Each one is caused by the discount.
+        dag_effect:
+          kind: mediators
+          summary: Each named change becomes a factor the discount causes, with an arrow on to sales; it is never a control (C3 a).
+        records_to: {file: business.md, section: How discounts are decided}
+        unknown_policy:
+          retry: example
+          retry_question: In your last discount week, what else looked different in your shops or figures?
+          then: template_default
+        open_questions:
+          - When a discount runs, what else changes on the way to the sale?
+          - What looks different in a discount week, apart from the price?
+        follow_up:
+          question: Which of these changes when a discount runs?
+          choices:
+            - More people come into the shops
+            - More shelf or display space
+            - More people search for the brand
+            - Shoppers buy more each visit
+            - Nothing else changes
+            - Not sure
+            - Something else
+
+  - id: m6
+    title: Where and when it differs
+    purpose: Learn where and when the user expects discounts to work better or worse.
+    slots:
+      - id: m6.effect_modifiers
+        required: false
+        establishes: >-
+          The situations, regions or seasons where the user expects a discount to work better or
+          worse. Only things known before the discount runs qualify.
+        dag_effect:
+          kind: modifiers
+          summary: Each named situation with a column becomes an effect modifier (a CATE covariate), within the rule file's limit.
+        records_to: {file: business.md, section: How discounts are decided}
+        unknown_policy:
+          retry: simpler
+          retry_question: Has a discount ever worked much better or worse than you expected? When was that?
+          then: leave_out
+        open_questions:
+          - Do you think discounts work better in some regions, seasons or situations? Which ones?
+          - When has a discount paid off best for you, and when least?
+        follow_up:
+          question: Where do you expect the biggest difference in how well discounts work?
+          choices:
+            - Between seasons
+            - Between regions
+            - Between holiday and ordinary weeks
+            - No real difference
+            - Not sure
+            - Something else
+
+  - id: m7
+    title: Economics
+    purpose: Learn the margin and what the spend column measures, so the result is money in against money out.
+    slots:
+      - id: m7.margin
+        required: false
+        establishes: The gross margin on a sale, which sets the break-even return a discount must reach.
+        dag_effect:
+          kind: threshold
+          summary: Sets the break-even ROI as 1 / margin (opt_threshold_roi). Default 1.0, shown as assumed.
+        records_to: {file: business.md, section: Margin}
+        unknown_policy:
+          retry: simpler
+          retry_question: Out of each 10 of sales, roughly how much is left after the cost of the product?
+          then: default_value
+          default: break-even ROI 1.0, labelled assumed
+        open_questions:
+          - Roughly what share of each sale is gross margin?
+          - After the cost of making and delivering the product, how much of the price do you keep?
+        follow_up:
+          question: Roughly what share of each sale is gross margin?
+          choices:
+            - Under 20%
+            - 20 to 40%
+            - 40 to 60%
+            - Over 60%
+            - Not sure
+            - Something else
+
+      - id: m7.spend_recording
+        required: true
+        establishes: >-
+          What the discount-spend column measures and how discount cost is recorded, so the return
+          is money in against money out.
+        dag_effect:
+          kind: spend_meaning
+          summary: Confirms the spend column for the discount (treatment_spend_cols); without it the run stops (C2).
+        records_to: {file: data.md, section: Column meanings}
+        unknown_policy:
+          retry: data_grounded
+          retry_question: Your file has a column {column}. Is that what the discounts cost you in money?
+          then: ask_again
+        open_questions:
+          - How is the cost of a discount recorded in your figures?
+          - What does the column with discount money in your file measure?
+        follow_up:
+          question: Which of these best describes the discount money in your file?
+          choices:
+            - What the discount cost us
+            - The sales value of discounted items
+            - A budget, not the actual cost
+            - Not sure
+            - Something else
+
+  - id: m8
+    title: Data check-back
+    purpose: Tie each factor in the diagram to a column of the file, or record that no column has it.
+    slots:
+      - id: m8.column_meanings
+        required: true
+        establishes: Which column of the file measures each factor the user confirmed, in the user's own words.
+        dag_effect:
+          kind: columns
+          summary: Each answer links one factor to one column (node + column); factors without a column stay unmeasured.
+        records_to: {file: data.md, section: Column meanings}
+        unknown_policy:
+          retry: data_grounded
+          retry_question: The column {column} ranges from {low} to {high}. What do you think it records?
+          then: leave_out
+        open_questions:
+          - Your file has a column called {column}. What does it record?
+          - Which column in your file shows {factor}?
+        follow_up:
+          question: Where does the figure in {column} come from?
+          choices:
+            - Our own figure
+            - A figure for the whole market
+            - Something a partner sends us
+            - Not sure
+            - Something else
+
+      - id: m8.missing_data
+        required: false
+        establishes: >-
+          For a factor that drives discounts and has no column: whether any data or stand-in
+          exists, or whether the user accepts the risk of leaving it out.
+        dag_effect:
+          kind: data_gaps
+          summary: Records an unmeasured factor, an accepted stand-in (rules/proxies.yaml) or an accepted risk (C3 b).
+        records_to: {file: data.md, section: Column meanings}
+        unknown_policy:
+          retry: simpler
+          retry_question: Is there any weekly figure, even a rough one, that moves with {factor}?
+          then: leave_out
+        open_questions:
+          - You mentioned {factor}. Do you have any weekly figures for it, even rough ones?
+          - Where could weekly information about {factor} come from?
+        follow_up:
+          question: For {factor}, which of these do you have?
+          choices:
+            - Weekly data we could add
+            - A related figure, such as prices or stock levels
+            - Nothing at all
+            - Not sure
+            - Something else
+
+      - id: m8.profile_probes
+        required: false
+        establishes: >-
+          The story behind patterns found in the data profile, such as weeks with no discount or
+          regions that always discount, which can reveal how discounts are assigned.
+        dag_effect:
+          kind: edges
+          summary: Explanations that name a reason for discounting add arrows into the discount, like module 3.
+        records_to: {file: data.md, section: Data-profile observations}
+        unknown_policy:
+          retry: simpler
+          retry_question: Was that pattern on purpose, or did it just happen?
+          then: leave_out
+        open_questions:
+          - "Your file shows {observation}. What was behind that?"
+          - "We noticed {observation}. How did that come about?"
+        follow_up:
+          question: Was that pattern a deliberate policy?
+          choices:
+            - Yes, a policy
+            - Partly
+            - No, it just happened
+            - Not sure
+            - Something else

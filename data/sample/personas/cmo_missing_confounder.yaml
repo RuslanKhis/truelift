@@ -1,0 +1,47 @@
+# Difficult variant: the CMO names a reason for discounting that has no data (G12/A4, C3 b).
+#
+# This persona answers like the base persona, so competitors' promotions drive both the discount
+# and sales, but their file is the hidden-confounder panel:
+#   uv run python -m truelift.sample generate --seed 1 --out DIR --hidden-confounder
+# which has no competitor_promo column. Identification blocks the run and names what is missing,
+# offering three ways forward: add weekly data, use the approved stand-in (last week's competitor
+# prices, rules/proxies.yaml) or accept the risk.
+
+schema: truelift.persona_variant/1
+id: cmo_missing_confounder
+title: CMO whose file has no competitor data
+difficulty: missing_confounder
+extends: ../persona_cmo.yaml
+describes: >-
+  The synthetic-market CMO with the hidden-confounder panel. They say the brand goes deeper when
+  a rival promotes, but they have no weekly figures on competitors' promotions.
+drop_columns: [competitor_promo]
+replace_answers:
+  - slot: m8.column_meanings
+    says: holiday marks the holiday weeks, season_index is our seasonal curve, weighted_distribution is how widely we are stocked, media_grps is TV, store_traffic is store visits.
+    facts:
+      - text: The column holiday marks the holiday weeks.
+        supports: [node(holiday_weeks), column(holiday)]
+      - text: The column season_index is the seasonal demand curve.
+        supports: [node(season), column(season_index)]
+      - text: The column weighted_distribution is how widely the brand is stocked.
+        supports: [node(distribution), column(weighted_distribution)]
+      - text: The column media_grps is TV advertising.
+        supports: [node(media), column(media_grps)]
+      - text: The column store_traffic is the number of store visits.
+        supports: [node(store_traffic), column(store_traffic)]
+  - slot: m8.missing_data
+    says: We have no weekly figures on competitor promotions. We might be able to get their shelf prices.
+    facts:
+      - text: There is no weekly data on competitors' promotions; competitor shelf prices might be obtainable.
+        supports: [node(competitor_promo)]
+expected:
+  outcome: >-
+    The run is blocked: competitors' promotions affect both when the brand discounts and how much
+    it sells, and the file has no data for them. The user can add weekly data, use last week's
+    competitor prices as a stand-in, or accept the risk.
+  decision: blocked
+  blocks:
+    - code: unobserved_confounder
+      node_ids: [competitor_promo]
+      remedies: [add_data, use_proxy, accept_risk]

@@ -1,0 +1,201 @@
+# The scripted CMO for the synthetic market (design D15; contracts C11, C14; G12/A3).
+#
+# This persona runs the fictional snack brand in data/sample (seed 1, every confounder observed).
+# Each answer is what the persona says (`says`, verbatim) and the facts a correct Interviewer
+# should propose from it, as the user would accept them. The answers follow the market's
+# data-generating process (data/sample/README.md), so a correct interview reaches the confounders
+# that truth.yaml lists and keeps store traffic, which the discount causes, out of the controls.
+#
+# The benchmark (G18) drives the real Interviewer with the `says` lines. Offline tests feed the
+# facts straight to the DAG builder and identification (tests/golden/test_slots_personas.py).
+
+schema: truelift.persona/1
+id: cmo_synthetic
+title: CMO of the synthetic snack brand
+describes: >-
+  The marketing lead of a fictional snack brand sold through supermarkets in eight regions. They
+  plan promotions centrally, around the holidays and where distribution is wide, book TV around
+  them and go deeper when a rival promotes. A discount brings more shoppers into the stores.
+template: brand_via_retailers
+
+# The column roles the user confirmed at the mapping step, before the interview.
+mapping:
+  columns:
+    - {name: week, role: date, type: date}
+    - {name: region, role: region, type: key}
+    - {name: population, role: population, type: count}
+    - {name: weighted_distribution, role: control, type: rate}
+    - {name: media_grps, role: control, type: index}
+    - {name: holiday, role: control, type: flag}
+    - {name: season_index, role: control, type: index}
+    - {name: competitor_promo, role: control, type: rate}
+    - {name: discount_rate, role: treatment_rate, type: rate, bounded_0_1: true}
+    - {name: discount_spend, role: treatment_spend, type: money}
+    - {name: store_traffic, role: control, type: volume}
+    - {name: revenue, role: outcome, type: money}
+    - {name: truth_baseline_revenue, role: ignore, type: money}
+    - {name: truth_incremental_revenue, role: ignore, type: money}
+    - {name: truth_roi, role: ignore, type: rate}
+
+answers:
+  # --- m1 Business and channel ---------------------------------------------------------------
+  - slot: m1.business_type
+    says: We make savoury snacks and sell them through supermarkets and convenience stores. Shoppers pick us off the shelf.
+    facts:
+      - text: The brand makes snacks and sells them through supermarkets and convenience stores, so it is a brand selling through retailers.
+  - slot: m1.sales_channel
+    says: Mostly the big supermarket chains, plus some convenience stores. The file covers all of them.
+    facts:
+      - text: Sales go through the large supermarket chains and some convenience stores, and the sales file covers all of them.
+  - slot: m1.market_units
+    says: One country, split into our eight sales regions, R01 to R08, and one product category.
+    facts:
+      - text: The brand sells in one country, in eight sales regions (R01 to R08), with one product category.
+
+  # --- m2 Market and calendar ----------------------------------------------------------------
+  - slot: m2.calendar_events
+    says: The last six weeks of the year are our big season. We plan the most and deepest discounts then, and sales jump anyway.
+    facts:
+      - text: The last six weeks of the year are the holiday season, with more and deeper discounts and higher sales on their own.
+        supports: [edge(holiday_weeks -> discount), edge(holiday_weeks -> sales)]
+  - slot: m2.seasons
+    says: January and February are quiet and summer is strong. We run a few clearance deals in the quiet months, but fewer than usual.
+    facts:
+      - text: Sales follow a seasonal curve, lowest in January and February, and discounts are rarer in the quiet months.
+        supports: [edge(season -> sales), edge(season -> discount)]
+  - slot: m2.local_events
+    says: Nothing regional that I know of. All regions follow the same calendar.
+    facts:
+      - text: No local events change sales in some regions only; every region follows the same calendar.
+  - slot: m2.weather
+    says: Weather does not really matter for snacks. A hot week looks like any other.
+    facts:
+      - text: The weather does not change weekly sales.
+        supports: [no-edge(weather -> sales)]
+  - slot: m2.macro_conditions
+    says: Not really. Sales were steady through these years and the economy never changed our plans.
+    facts:
+      - text: The economic mood did not move sales or discount plans during the period in the file.
+        supports: [no-edge(macro_conditions -> sales)]
+
+  # --- m3 How discounts are decided ----------------------------------------------------------
+  - slot: m3.discount_drivers
+    says: We plan promotions centrally a few months ahead. More of them around the holidays and in regions where more shops stock us.
+    facts:
+      - text: Promotions are planned centrally months ahead, with more in holiday weeks and where more shops stock the brand.
+        supports: [edge(holiday_weeks -> discount), edge(distribution -> discount)]
+  - slot: m3.slow_sales_response
+    says: No. We stick to the plan; a slow few weeks does not trigger a discount.
+    facts:
+      - text: A slow spell in sales or in category demand does not trigger a discount; the plan is followed.
+        supports: [no-edge(recent_sales_trend -> discount), no-edge(market_demand -> discount)]
+  - slot: m3.stock_clearance
+    says: Not really. Snacks keep for months and we never discount to clear stock.
+    facts:
+      - text: Discounts are not used to clear ageing stock.
+        supports: [no-edge(inventory_age -> discount)]
+  - slot: m3.retailer_calendar
+    says: We choose the weeks ourselves. The retailers run what we agree with them.
+    facts:
+      - text: The brand chooses its promotion weeks; the retailers' own calendar does not set them.
+        supports: [no-edge(retailer_promo_calendar -> discount)]
+  - slot: m3.competitor_response
+    says: When a rival runs a big promotion we go deeper the same week, to hold our shelf share.
+    facts:
+      - text: When a competitor runs a big promotion, the brand discounts more deeply the same week.
+        supports: [edge(competitor_promo -> discount)]
+  - slot: m3.media_alignment
+    says: TV is booked around our promotions, so discount weeks usually have more advertising.
+    facts:
+      - text: TV advertising is booked around promotions, so discount weeks usually have more of it.
+        supports: [edge(media -> discount)]
+
+  # --- m4 Other sales drivers ----------------------------------------------------------------
+  - slot: m4.sales_drivers
+    says: The time of year, how many shops stock us, our TV, and competitors' offers. Nothing else stands out.
+    facts:
+      - text: Apart from discounts, weekly sales move with the time of year, distribution, TV advertising and competitors' offers.
+  - slot: m4.distribution
+    says: Sales are higher wherever more shops stock us, and that differs a lot between regions.
+    facts:
+      - text: Sales are higher where more shops stock the brand, which differs between regions.
+        supports: [edge(distribution -> sales)]
+  - slot: m4.store_network
+    says: We have no shops of our own.
+    facts:
+      - text: The brand has no shops of its own.
+  - slot: m4.media
+    says: TV clearly lifts sales; we see it in the weeks it runs.
+    facts:
+      - text: TV advertising lifts sales in the weeks it runs.
+        supports: [edge(media -> sales)]
+  - slot: m4.price_changes
+    says: Our shelf price stayed the same through these years, apart from promotions.
+    facts:
+      - text: Regular shelf prices did not change during the period, apart from promotions.
+  - slot: m4.competitor_activity
+    says: Their big offers take sales away from us that week.
+    facts:
+      - text: Competitors' big promotions take sales away from the brand that week.
+        supports: [edge(competitor_promo -> sales)]
+
+  # --- m5 What a discount changes ------------------------------------------------------------
+  - slot: m5.discount_side_effects
+    says: A discount brings more people into the stores, and they buy. Shelf space stays the same; we get no extra displays.
+    facts:
+      - text: A discount brings more shoppers into the stores, and those visits add sales.
+        supports: [edge(discount -> store_traffic), edge(store_traffic -> sales)]
+      - text: A discount does not bring extra shelf or display space.
+        supports: [no-edge(discount -> display_space)]
+
+  # --- m6 Where and when it differs ----------------------------------------------------------
+  - slot: m6.effect_modifiers
+    says: Holiday discounts pay off best. January discounts barely work; I suspect they just move purchases forward.
+    facts:
+      - text: The user expects discounts to work best in holiday weeks and worst in January and February.
+
+  # --- m7 Economics --------------------------------------------------------------------------
+  - slot: m7.margin
+    says: About 40% of each sale is gross margin.
+    facts:
+      - text: Gross margin is about 40% of each sale.
+  - slot: m7.spend_recording
+    says: The discount_spend column is what the discounts cost us, in money.
+    facts:
+      - text: The column discount_spend is the money the discounts cost.
+        supports: [column(discount_spend)]
+
+  # --- m8 Data check-back --------------------------------------------------------------------
+  - slot: m8.column_meanings
+    says: holiday marks the holiday weeks, season_index is our seasonal curve, weighted_distribution is how widely we are stocked, media_grps is TV, competitor_promo is rival offers, store_traffic is store visits.
+    facts:
+      - text: The column holiday marks the holiday weeks.
+        supports: [node(holiday_weeks), column(holiday)]
+      - text: The column season_index is the seasonal demand curve.
+        supports: [node(season), column(season_index)]
+      - text: The column weighted_distribution is how widely the brand is stocked.
+        supports: [node(distribution), column(weighted_distribution)]
+      - text: The column media_grps is TV advertising.
+        supports: [node(media), column(media_grps)]
+      - text: The column competitor_promo is the strength of competitors' promotions.
+        supports: [node(competitor_promo), column(competitor_promo)]
+      - text: The column store_traffic is the number of store visits.
+        supports: [node(store_traffic), column(store_traffic)]
+  - slot: m8.missing_data
+    says: Nothing is missing for what I mentioned; every factor has a column.
+    facts:
+      - text: Every factor the user named as driving discounts has a column in the file.
+  - slot: m8.profile_probes
+    says: Weeks with no discount are simply weeks outside the plan, mostly ordinary weeks and the quiet months.
+    facts:
+      - text: Weeks without a discount are outside the promotion plan, mostly ordinary weeks and January and February.
+
+expected:
+  outcome: >-
+    The diagram is complete and the run can go ahead. The controls are the holiday weeks, the
+    season, distribution, TV and competitors' promotions; store visits are left out because the
+    discount causes them.
+  decision: identified
+  adjustment_set: [competitor_promo, distribution, holiday_weeks, media, season]
+  x_cols: [competitor_promo, holiday, media_grps, season_index, weighted_distribution]
+  left_out: [store_traffic]
