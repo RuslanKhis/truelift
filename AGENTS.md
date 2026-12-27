@@ -81,7 +81,7 @@ Pins resolved on 2026-11-07 (G02). Load a companion at its pin when a ticket nam
 | `shadcn` | `npx skills add shadcn/ui` | `shadcn-ui/ui@4233ed1caded8c38f4bc14b14afe1f93ebcaf966` | UI goals | Tokens from `docs/design/DESIGN.md` (house design system); no default theme |
 | `playwright-cli` | `npm i -g @playwright/cli@0.1.22 && playwright-cli install --skills` | 0.1.22 | G20 | Role locators; never wait for network idle on the stream |
 
-Frontend tooling pins (exact, in `frontend/package.json`): `@hey-api/openapi-ts` 0.99.0, `typescript` 5.9.3, and an override `js-yaml` 4.3.2 (fixes three high advisories in openapi-ts's parser dependency; remove once openapi-ts ships it). CI uses Node 22.23.3.
+Frontend tooling pins (exact, in `frontend/package.json`): `@hey-api/openapi-ts` 0.99.0, `typescript` 5.9.3, and an override `js-yaml` 4.3.2 (fixes three high advisories in openapi-ts's parser dependency; remove once openapi-ts ships it), and an override `cross-spawn` 7.1.2 (fixes the critical GHSA-ghv9-86vm-4v8m that `@hey-api/shared` pulls in; remove once openapi-ts depends on 7.1.x or later). CI uses Node 22.23.3.
 
 ## Working on a ticket
 
