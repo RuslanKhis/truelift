@@ -59,7 +59,16 @@ client-check: $(FRONTEND)/node_modules
 # TraceContextTextMapPropagator.extract(). Needs a carrier that keeps embedded newlines (JSON, MCP
 # metadata), not an HTTP header. Not reachable: no propagator, no MCP. Same fix path: google-adk
 # 2.14+ allows opentelemetry-api 1.45.2, which fixes both. G02 ruling R7.
-PIP_AUDIT_IGNORE := --ignore-vuln CVE-2026-114603 --ignore-vuln CVE-2026-126360
+# CVE-2026-92786 (lightgbm <= 4.7.0, no fixed release): out-of-bounds write when SHAP prediction
+# runs on a crafted text model file. Not reachable: lightgbm only trains in-process learners;
+# nothing loads a model file (model_file, model_str, init_model) or calls pred_contrib. Remove
+# when a fixed lightgbm is released and locked.
+# CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9, pillow 13.0.0, no fixed release): ImageMath divide or
+# modulo by -1 on a crafted mode-I TIFF raises SIGFPE. Not reachable: pillow comes in only through
+# matplotlib, intake accepts CSV only (SB11) and nothing opens images or uses ImageMath. Remove
+# when a fixed pillow is released and locked.
+PIP_AUDIT_IGNORE := --ignore-vuln CVE-2026-114603 --ignore-vuln CVE-2026-126360 \
+	--ignore-vuln CVE-2026-92786 --ignore-vuln CVE-2026-137940
 
 ## audit: known-vulnerability scan of every locked package (SB15).
 ## pip-audit fails on any known vulnerability, which covers "high"; npm audit fails on high
