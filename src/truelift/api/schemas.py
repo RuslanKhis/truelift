@@ -139,7 +139,7 @@ class LedgerEntry(BaseModel):
     output_tokens: int
 
 
-# --- Data intake and mapping (C12; G07 replaces) --------------------------------------------
+# --- Data intake and mapping (C12; G07) ----------------------------------------------------
 
 
 class IntakeErrorCode(StrEnum):
@@ -207,6 +207,9 @@ class Role(StrEnum):
 class RoleAssignment(In):
     column: ColumnName
     role: Role
+    semantic_type: SemanticType | None = Field(
+        default=None, description="The column's kind, when the user changes the profiled one (G07)."
+    )
 
 
 class RoleCheck(BaseModel):
@@ -214,6 +217,9 @@ class RoleCheck(BaseModel):
     role: Role
     ok: bool
     reason: str | None = Field(default=None, description="Plain-language reason when not ok.")
+    semantic_type: SemanticType | None = Field(
+        default=None, description="The kind the mapping records (G07)."
+    )
 
 
 class MappingStatus(StrEnum):
@@ -227,6 +233,9 @@ class Mapping(BaseModel):
     status: MappingStatus
     data_fingerprint: str
     roles: list[RoleCheck]
+    issues: list[str] = Field(
+        default_factory=list, description="Mapping-level problems, such as a role no column holds (G07)."
+    )
 
 
 class MappingIn(In):

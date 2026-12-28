@@ -80,6 +80,12 @@ class BodyLimitMiddleware:
             return self.settings.max_upload_bytes
         return self.settings.max_body_bytes
 
+    def _message(self, scope: Scope) -> str | None:
+        if scope["method"] == "POST" and _UPLOAD_PATH.match(scope["path"]):
+            mb = max(self.settings.max_upload_bytes // (1024 * 1024), 1)
+            return f"The file is larger than {mb} MB. Upload a smaller CSV."
+        return None
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
@@ -92,7 +98,7 @@ class BodyLimitMiddleware:
                     await error_json(400, rid)(scope, receive, send)
                     return
                 if int(value) > limit:
-                    await error_json(413, rid)(scope, receive, send)
+                    await error_json(413, rid, message=self._message(scope))(scope, receive, send)
                     return
 
         received = 0
@@ -118,4 +124,4 @@ class BodyLimitMiddleware:
         except _BodyTooLarge:
             if started:
                 raise
-            await error_json(413, rid)(scope, receive, send)
+            await error_json(413, rid, message=self._message(scope))(scope, receive, send)

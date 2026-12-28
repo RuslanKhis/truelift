@@ -80,4 +80,7 @@ class Settings:
             paths["projects_dir"] = Path(projects).expanduser()
         if state := os.environ.get("TRUELIFT_STATE_DIR", "").strip():
             paths["state_dir"] = Path(state).expanduser()
-        return cls(port=port, launch_token=launch_token, dev=dev, dev_origins=dev_origins, **paths)
+        limits: dict[str, int] = {}
+        if (mb := os.environ.get("TRUELIFT_MAX_UPLOAD_MB", "").strip()).isdigit() and int(mb) > 0:
+            limits["max_upload_bytes"] = int(mb) * 1024 * 1024
+        return cls(port=port, launch_token=launch_token, dev=dev, dev_origins=dev_origins, **paths, **limits)

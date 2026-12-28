@@ -53,7 +53,7 @@ def _project(info: ProjectInfo) -> Project:
         name=info.name,
         stage=Stage(info.stage),
         updated_at=info.updated_at,
-        data_version=None,  # G07 adds data versions
+        data_version=info.data_version,
         mapping_version=info.mapping_version,
         dag_version=info.dag_version,
         knowledge_version=info.knowledge_version,
