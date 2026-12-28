@@ -24,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from truelift.store import proposals as proposals_mod
+from truelift.store.data import DataRecord, DataVersions
 from truelift.store.db import ProjectRow, StateDb, projects
 from truelift.store.errors import Conflict, NotFound, StoreError
 from truelift.store.folder import PROJECT_FILE, ProjectFolder
@@ -54,6 +55,7 @@ class ProjectInfo:
     knowledge_version: int
     dag_version: int | None
     mapping_version: int | None
+    data_version: int | None = None
 
 
 class ProjectStore:
@@ -151,6 +153,7 @@ class ProjectStore:
             knowledge_version=meta.knowledge_version,
             dag_version=Versions(folder, VersionKind.dag).current(),
             mapping_version=Versions(folder, VersionKind.mapping).current(),
+            data_version=DataVersions(folder).current(),
         )
 
     def _touch(self, project_id: str) -> None:
@@ -288,6 +291,42 @@ class ProjectStore:
         with self.open(project_id) as folder:
             Versions(folder, kind).set_opinion(version, item_id, opinion)
         self._touch(project_id)
+
+    # --- uploaded data (G07) --------------------------------------------------------------------
+
+    def write_data(
+        self,
+        project_id: str,
+        data: bytes,
+        *,
+        filename: str,
+        rows: int,
+        columns: int,
+        details: dict[str, Any],
+    ) -> DataRecord:
+        """Store an uploaded CSV as the next data version and make it current (all or nothing)."""
+        with self.open(project_id) as folder:
+            record = DataVersions(folder).write(
+                data, filename=filename, rows=rows, columns=columns, details=details, now=self.clock()
+            )
+        self._touch(project_id)
+        return record
+
+    def read_data(self, project_id: str, version: int | None = None) -> DataRecord | None:
+        """The given data version, or the current one; None when nothing was uploaded yet."""
+        with self.open(project_id) as folder:
+            versions = DataVersions(folder)
+            number = versions.current() if version is None else version
+            return None if number is None else versions.read(number)
+
+    def data_bytes(self, project_id: str, version: int) -> bytes:
+        """The uploaded file's bytes, for intake to read again. Never served to the browser."""
+        with self.open(project_id) as folder:
+            path = DataVersions(folder).csv_path(version)
+            try:
+                return path.read_bytes()
+            except FileNotFoundError:
+                raise NotFound(f"No data version {version}.", code="data_not_found") from None
 
     def run_dir(self, run_id: str) -> tuple[str, Path] | None:
         """The project and folder holding ``runs/<run_id>``, if any project has it (read only)."""

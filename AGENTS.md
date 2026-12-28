@@ -67,6 +67,7 @@ Tests that need private materials are marked `@pytest.mark.private`. They skip w
 - `openapi.json` and `frontend/src/client/` are generated and committed. Change a route or model, then run `make client`; `make check` fails on drift.
 - The agent stream (`POST /api/projects/{id}/agent/messages`, SSE) is out of the OpenAPI paths, but its `AgentEvent` types are in the generated client. See `src/truelift/api/stream.py` for the event order. One message at a time per project (409 `agent_busy`).
 - Until G07–G14 and G31 land, the routes serve fakes from `src/truelift/api/fakes.py`. Fake triggers: an upload named `<IntakeErrorCode>.csv` is rejected with that code; an agent message `/scenario ai_unavailable` (or `budget_paused`, `turn_failed`) replays that recording.
+- Since G07, real projects use the real intake routes (upload, profile, mapping); only the demo project `petfood-de` keeps the intake fakes. The upload cap is 50 MB, set with `TRUELIFT_MAX_UPLOAD_MB`.
 - Vite dev server: run `TRUELIFT_DEV=1 TRUELIFT_DEV_ORIGINS=http://localhost:5173 uv run truelift --port 8000 --no-browser`, proxy `/api` to it, and open the printed `dev:` link. Dev mode also serves `/docs` and `/openapi.json`.
 
 ## Companion skills

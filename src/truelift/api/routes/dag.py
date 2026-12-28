@@ -50,7 +50,7 @@ from truelift.causal.identify import IdentifyInputError, identify
 from truelift.causal.mapping import ColumnMapping, PanelSummary
 from truelift.causal.rules import RuleSet, load_rules
 from truelift.store import ProjectStore, VersionKind
-from truelift.store.versions import VersionRecord
+from truelift.store.versions import VersionRecord, VersionStatus
 
 router = APIRouter(prefix="/projects/{project_id}/dag", tags=["dag"])
 
@@ -111,7 +111,12 @@ def build(project_id: ProjectPath, body: DagBuildIn, store: Store, fakes: Fakes)
     except BuildError as exc:
         raise ApiError(409, "dag_build_failed", str(exc)) from exc
     content = built.draft.to_content()
-    if current is not None and current.content == content and list(current.cites) == sorted(built.cites):
+    if (
+        current is not None
+        and current.content == content
+        and list(current.cites) == sorted(built.cites)
+        and current.data_fingerprint == mapping_record.data_fingerprint
+    ):
         return _view(store, project_id, current)
     version = store.write_version(
         project_id,
@@ -231,6 +236,9 @@ def _mapping(
 def _view(store: ProjectStore, project_id: str, record: VersionRecord) -> DagVersion:
     draft = _draft(record)
     status = store.version_status(project_id, VersionKind.dag, record.version)
+    data = store.read_data(project_id)
+    if data is not None and record.data_fingerprint != data.fingerprint:
+        status = VersionStatus.stale  # built on an earlier upload: review it again (C12, G07/A4)
     opinions = store.opinions(project_id, VersionKind.dag, record.version)
     nodes = [
         DagNode(id=n.id, label=n.label or n.id, role=NodeRole(n.role or "predictor"), column=n.column)

@@ -543,6 +543,12 @@ export type Mapping = {
      */
     data_fingerprint: string;
     /**
+     * Issues
+     *
+     * Mapping-level problems, such as a role no column holds (G07).
+     */
+    issues?: Array<string>;
+    /**
      * Roles
      */
     roles: Array<RoleCheck>;
@@ -863,6 +869,10 @@ export type RoleAssignment = {
      */
     column: string;
     role: Role;
+    /**
+     * The column's kind, when the user changes the profiled one (G07).
+     */
+    semantic_type?: SemanticType | null;
 };
 
 /**
@@ -884,6 +894,10 @@ export type RoleCheck = {
      */
     reason?: string | null;
     role: Role;
+    /**
+     * The kind the mapping records (G07).
+     */
+    semantic_type?: SemanticType | null;
 };
 
 /**

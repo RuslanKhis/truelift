@@ -8,8 +8,8 @@ The diagram is the synthetic market's known structure (``truelift.sample``): hol
 seasonal index, weighted distribution, media and the competitor's promotions drive both the
 discount and sales, and store traffic is the mediator trap that identification keeps out of the
 controls (C3 a). Both the DAG and the mapping are confirmed by the script, standing in for the
-interview (G13) and the mapping screen (G07). The panel summary is computed here with pandas
-until G07's profile writes it.
+interview (G13) and the mapping screen (G07). The panel goes through the same upload path as a
+user's file (``truelift.intake``), which profiles it and writes the panel summary.
 
 The truth (``truth.yaml``) is not copied into the project: the scorer reads it separately (C4).
 """
@@ -21,11 +21,10 @@ from pathlib import Path
 from typing import Any
 
 from truelift.causal.build import DagDraft
-from truelift.causal.mapping import ColumnMapping, PanelSummary
+from truelift.intake import uploads
+from truelift.intake.validate import Assignment
 from truelift.sample.generator import DATE_COL, PANEL_FILE, generate
 from truelift.store import ProjectStore, VersionKind
-from truelift.store.files import atomic_write
-from truelift.worker.gate import DATA_DIR, data_fingerprint
 
 TEMPLATE = "brand_via_retailers"
 
@@ -85,43 +84,18 @@ def scripted_dag() -> dict[str, Any]:
     return draft.to_content()
 
 
-def panel_summary(csv_path: Path) -> dict[str, Any]:
-    """The panel facts identification compares with its thresholds (G07 computes them later)."""
-    import pandas as pd
-
-    df = pd.read_csv(csv_path)
-    rate = df["discount_rate"]
-    weeks, regions = df[DATE_COL].nunique(), df["region"].nunique()
-    summary = PanelSummary(
-        weeks=weeks,
-        regions=regions,
-        rows=len(df),
-        treated_share=round(float((rate > 0).mean()), 4),
-        untreated_share=round(float((rate == 0).mean()), 4),
-        treatment_levels=int(rate[rate > 0].round(2).nunique()),
-        gap_share=round(1 - len(df) / (weeks * regions), 4),
-        levels={"region": sorted(str(v) for v in df["region"].unique())},
-    )
-    return summary.model_dump(mode="json")
-
-
 def create_scripted_project(store: ProjectStore, name: str, seed: int) -> tuple[str, float]:
     """Create the project and return its ID and the true total ROI of the seed."""
     info = store.create(name)
     with tempfile.TemporaryDirectory() as tmp:
         truth = generate(seed, Path(tmp))
-        with store.open(info.id) as folder:
-            target = folder.root / DATA_DIR / "v1.csv"
-            atomic_write(target, (Path(tmp) / PANEL_FILE).read_bytes())
-    fingerprint = data_fingerprint(target)
-    mapping = ColumnMapping.model_validate({"columns": MAPPING_COLUMNS}).model_dump(mode="json")
-    mapping["panel"] = panel_summary(target)
-    store.write_version(
-        info.id, VersionKind.mapping, mapping, expected_current=None, data_fingerprint=fingerprint
-    )
+        data = (Path(tmp) / PANEL_FILE).read_bytes()
+    # The upload path a user takes (G07): checked, profiled, stored, observations proposed.
+    assignments = [Assignment(c["name"], c["role"], c["type"]) for c in MAPPING_COLUMNS]
+    record = uploads.upload(store, info.id, PANEL_FILE, data, assignments=assignments)
     store.confirm_version(info.id, VersionKind.mapping, 1)
     store.write_version(
-        info.id, VersionKind.dag, scripted_dag(), expected_current=None, data_fingerprint=fingerprint
+        info.id, VersionKind.dag, scripted_dag(), expected_current=None, data_fingerprint=record.fingerprint
     )
     store.confirm_version(info.id, VersionKind.dag, 1)
     return info.id, float(truth["true_roi"]["total"])
